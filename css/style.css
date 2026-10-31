@@ -614,3 +614,16 @@ main {
     grid-template-columns: 1fr;
   }
 }
+
+/* Grand Final qualifiers (top 6 in the Order of Merit) */
+.leaderboard tr.qualified td {
+  background: var(--gold-soft);
+}
+
+.leaderboard tr.qualified td.pos {
+  box-shadow: inset 4px 0 0 var(--gold);
+}
+
+.hcp-table .player {
+  width: 100%;
+}

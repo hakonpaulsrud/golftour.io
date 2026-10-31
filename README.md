@@ -16,7 +16,14 @@ Leaderboard site for the tour, hosted on GitHub Pages. Static HTML/CSS/JS, no bu
 }
 ```
 
-Players with no score in a closed event are treated as having missed it. Handicaps, net scores, placings and points are all calculated by the site from these files.
+Players with no score in a closed event are treated as having missed it. Handicaps, net scores, placings and points are all calculated by the site from these files. To correct a result, edit the score and push again.
+
+## Admin: players, handicaps and courses
+
+- **Players and starting handicap** – `data/players.json`. `startHcp` is the Golf-ID handicap each player starts on; the Tour HCP after each event is calculated from it.
+- **Courses** – `data/events.json`. Each event has `tee`, `par`, `cr` (Course Rating) and `slope`. Playing HCP and performance HCP are calculated from these.
+
+Note: the site recalculates everything from the data on every page load. Changing a start handicap, or the par/CR/slope of an event that has already been played, changes the published results of every event from that point on. Only do it to correct a mistake.
 
 ## Development
 

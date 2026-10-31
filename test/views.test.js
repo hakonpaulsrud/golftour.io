@@ -62,22 +62,35 @@ test('secrecy: an ongoing event never renders scores, even if the file has them'
   const data = makeData({ '01': { status: 'open', played: ['hakon'], scores: { hakon: 77 } } });
   const html = renderTavlingar(data, '01', new Date('2026-11-05T12:00:00Z'));
   assert.match(html, /Har spelat/);
-  assert.match(html, /1 av 12/);
+  assert.match(html, /1 av 10/);
   assert.doesNotMatch(html, />77</);
-  assert.doesNotMatch(html, /scoreboard/);
+  assert.doesNotMatch(html, /Brutto|Netto|Poäng/);
 });
 
 test('a closed event renders the results table with points', () => {
-  const data = makeData({ '01': { status: 'closed', scores: { hakon: 90, erik: 95 } } });
+  const data = makeData({ '01': { status: 'closed', scores: { hakon: 89, erik: 95 } } });
   const html = renderTavlingar(data, '01', new Date('2026-11-12T12:00:00Z'));
   assert.match(html, /scoreboard/);
   assert.match(html, />100</); // winner's points
-  assert.match(html, /Ej spelat/); // the 10 others
+  assert.match(html, /Ej spelat/); // the 8 others
 });
 
-test('leaderboard shows the cut line after 6th and HCP with one decimal', () => {
-  const html = renderLeaderboard(makeData({}));
-  assert.equal((html.match(/class="cut"/g) ?? []).length, 1);
+test('event page shows tee, CR, slope and each player\'s playing HCP for the course', () => {
+  const html = renderTavlingar(makeData({}), '01', new Date('2026-10-31T12:00:00Z'));
+  assert.match(html, /Tee Yellow/);
+  assert.match(html, /CR 70,6/);
+  assert.match(html, /Slope 130/);
+  // Håkon: 20.5 × 130 / 113 + 70.6 − 71 = 23.18 → 23
+  assert.match(html, /Håkon Paulsrud<\/span>.*?<td class="num">20,5<\/td><td class="num pts">23<\/td>/);
+  assert.doesNotMatch(html, /Preliminärt/);
+  const later = renderTavlingar(makeData({}), '03', new Date('2026-10-31T12:00:00Z'));
+  assert.match(later, /Preliminärt/);
+});
+
+test('leaderboard marks the top 6, draws the cut line after 6th and shows HCP with one decimal', () => {
+  const html = renderLeaderboard(makeData({}), new Date('2026-10-31T12:00:00Z'));
+  assert.equal((html.match(/<tr class="[^"]*\bcut\b/g) ?? []).length, 1);
+  assert.equal((html.match(/class="[^"]*\bqualified\b/g) ?? []).length, 6);
   assert.match(html, /20,5/); // Håkon's starting HCP, Swedish format
 });
 

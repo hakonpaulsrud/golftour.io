@@ -1,12 +1,12 @@
 // Regler – Swedish summary of the tour rulebook (Regelbok). The calendar is generated from events.json.
-import { POINTS, FINAL_HEAD_START, difficultyAdjustment } from './engine.js';
+import { POINTS, FINAL_HEAD_START, playingHcp, performanceHcp, updateHcp } from './engine.js';
 import { dateRange } from './time.js';
-import { esc, fmtPoints } from './views.js';
+import { esc, fmtPoints, fmtCr } from './views.js';
 
 const SETTINGS = [
   ['Spelform', 'Stroke Play'],
   ['Antal hål', '18'],
-  ['Tee', 'Näst längsta tillgängliga tee'],
+  ['Tee', 'Näst längsta tee (Grand Final: tredje längsta)'],
   ['Vind', 'Calm'],
   ['Greenhastighet', 'Medium'],
   ['Flaggplacering', 'Medium'],
@@ -20,9 +20,8 @@ const SETTINGS = [
   ['Automatisk slagkorrigering', 'Inte tillåten'],
 ];
 
-const DIFFICULTY_NAMES = ['Mycket lätt', 'Lätt', 'Normal', 'Svår', 'Mycket svår'];
-
-const signed = (n) => (n > 0 ? `+${fmtPoints(n)}` : n < 0 ? `−${fmtPoints(-n)}` : '0');
+const dec1 = new Intl.NumberFormat('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const fmt1 = (n) => dec1.format(n).replace('-', '−');
 
 const table = (head, rows, cls = '') =>
   `<div class="table-wrap"><table class="rules-table ${cls}"><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows
@@ -31,17 +30,30 @@ const table = (head, rows, cls = '') =>
 
 const section = (id, title, body) => `<section class="rules-section" id="regel-${id}"><h3>${title}</h3>${body}</section>`;
 
+// Average points when n players miss an event (they share the last n places)
+const missedShare = (n) => POINTS.slice(-n).reduce((a, b) => a + b, 0) / n;
+
 export function renderRegler(data) {
   const calendar = table(
-    ['#', 'Tävling / bana', 'Datum', 'Svår.'],
+    ['#', 'Tävling / bana', 'Datum', 'Tee / Par / CR / Slope'],
     data.events.map((e) => [
       e.id === 'final' ? 'F' : Number(e.id),
       `<strong>${esc(e.name)}</strong>${e.multiplier > 1 ? ` <span class="badge badge-gold">${fmtPoints(e.multiplier)}×</span>` : ''}<br><small>${esc(e.course)}</small>`,
       e.id === 'final' ? `${dateRange(e.start, e.end)}<br><small>en gemensam dag</small>` : dateRange(e.start, e.end),
-      `${e.difficulty}/5`,
+      `${esc(e.tee)}<br><small>${e.par} / ${fmtCr(e.cr)} / ${e.slope}</small>`,
     ]),
     'calendar',
   );
+
+  // Worked handicap example, computed with the engine so it always matches the site
+  const exEvent = data.events.find((e) => e.id === '08') ?? data.events[0];
+  const ex = { event: exEvent, hcp: 25, gross: 100 };
+  ex.rawShcp = (ex.hcp * exEvent.slope) / 113 + exEvent.cr - exEvent.par;
+  ex.shcp = playingHcp(ex.hcp, exEvent);
+  ex.perf = performanceHcp(ex.gross, exEvent);
+  ex.newHcp = updateHcp(ex.hcp, ex.perf);
+
+  const finalEvent = data.events.find((e) => e.id === 'final');
 
   const toc = [
     ['format', 'Tävlingsformat'],
@@ -95,21 +107,16 @@ export function renderRegler(data) {
       ${section(
         'handicap',
         '4. Tourhandicap',
-        `<p>Touren använder ett eget handicapsystem, separat från Golf-ID och TrackMan-handicap. Alla börjar med sitt Golf-ID-handicap.</p>
-        <h4>Bansvårighet</h4>
-        ${table(
-          ['Svårighet', 'Justering'],
-          DIFFICULTY_NAMES.map((n, i) => [`${i + 1}/5 – ${n}`, signed(difficultyAdjustment(i + 1))]),
-        )}
+        `<p>Touren använder ett eget handicapsystem, separat från Golf-ID och TrackMan-handicap. Alla börjar på sitt Golf-ID-handicap. Varje bana har en riktig Course Rating (CR) och Slope för den tee som spelas – se kalendern.</p>
         <h4>Spelhandicap och nettoresultat</h4>
-        <p class="formula">Spelhandicap = Tourhandicap − svårighetsjustering<br>Nettoresultat = Bruttoslag − spelhandicap</p>
-        <p>Spelhandicap avrundas till närmaste heltal, exakt halvtal avrundas uppåt.
-        <em>Exempel:</em> tourhandicap 25,0 på en 4/5-bana → 25,0 − (−1,5) = 26,5 → spelhandicap 27. Brutto 100 ger netto 73.</p>
+        <p class="formula">Spelhandicap = Tourhandicap × Slope / 113 + CR − Par<br>Nettoresultat = Bruttoslag − spelhandicap</p>
+        <p>Spelhandicap avrundas till närmaste heltal, exakt halvtal avrundas uppåt. Det räknas ut automatiskt på hemsidan för varje bana.
+        <em>Exempel:</em> tourhandicap ${fmt1(ex.hcp)} på ${esc(ex.event.course)} (${ex.event.par} / ${fmtCr(ex.event.cr)} / ${ex.event.slope}) → ${fmt1(ex.hcp)} × ${ex.event.slope} / 113 + ${fmtCr(ex.event.cr)} − ${ex.event.par} = ${fmt1(ex.rawShcp)} → spelhandicap ${ex.shcp}. Brutto ${ex.gross} ger netto ${ex.gross - ex.shcp}.</p>
         <h4>Uppdatering efter varje deltävling</h4>
-        <p class="formula">Prestationshandicap = Bruttoslag − banans par + svårighetsjustering<br>Nytt HCP = Gammalt HCP + 25 % × (prestations-HCP − gammalt HCP)</p>
+        <p class="formula">Prestationshandicap = (Bruttoslag − CR) × 113 / Slope<br>Nytt HCP = Gammalt HCP + 25 % × (prestations-HCP − gammalt HCP)</p>
         <p>Förändringen begränsas till högst <strong>−3,0</strong> och <strong>+1,0</strong> per deltävling.
-        <em>Exempel:</em> 25,0 och prestationshandicap 17,0 → skillnad −8,0 → 25 % = −2,0 → nytt handicap 23,0.</p>
-        <p>Endast den senaste rundan påverkar uppdateringen. Missar du en deltävling behåller du ditt handicap. Handicap ändras aldrig retroaktivt. Det lagras med full precision men visas med en decimal.</p>`,
+        <em>Exempel:</em> samma runda ger prestationshandicap (${ex.gross} − ${fmtCr(ex.event.cr)}) × 113 / ${ex.event.slope} = ${fmt1(ex.perf)} → skillnad ${fmt1(ex.perf - ex.hcp)} → 25 % = ${fmt1(ex.newHcp - ex.hcp)} → nytt handicap ${fmt1(ex.newHcp)}.</p>
+        <p>Nettoresultatet räknas alltid med handicapet <em>före</em> rundan, och handicapet uppdateras först efteråt. Missar du en deltävling behåller du ditt handicap. Tidigare resultat räknas aldrig om. Handicap lagras med full precision men visas med en decimal.</p>`,
       )}
 
       ${section(
@@ -121,10 +128,10 @@ export function renderRegler(data) {
           'points',
         )}
         <ul>
-          <li>Poängen baseras alltid på 12 deltagarplatser, även om någon hoppar av.</li>
+          <li>Poängen baseras på ${POINTS.length} deltagarplatser – en per bekräftad spelare.</li>
           <li><strong>Multiplikatorer:</strong> Christmas Classic 1,5×, Winter Major 1,5×, Tour Championship 2×.</li>
-          <li><strong>Delade placeringar:</strong> samma nettoresultat delar lika på poängen för placeringarna. Två delade tvåor får (80 + 65) / 2 = 72,5 poäng var. Multiplikatorn appliceras efter delningen.</li>
-          <li><strong>Missad deltävling:</strong> du får poäng från de sista placeringarna, delade lika om flera missar (1 → 5, 2 → 7,5, 3 → 10, 4 → 12,5, 5 → 15 poäng var). Den som spelar placeras alltid före den som inte spelar. Multiplikatorn gäller även dessa poäng.</li>
+          <li><strong>Delade placeringar:</strong> samma nettoresultat delar lika på poängen för placeringarna. Två delade tvåor får (${POINTS[1]} + ${POINTS[2]}) / 2 = ${fmtPoints((POINTS[1] + POINTS[2]) / 2)} poäng var. Multiplikatorn appliceras efter delningen.</li>
+          <li><strong>Missad deltävling:</strong> du får poäng från de sista placeringarna, delade lika om flera missar (${[1, 2, 3, 4, 5].map((n) => `${n} → ${fmtPoints(missedShare(n))}`).join(', ')} poäng var). Den som spelar placeras alltid före den som inte spelar. Multiplikatorn gäller även dessa poäng.</li>
           <li><strong>Slutlig ranking:</strong> alla poäng summeras. Vid lika poäng avgör flest segrar, därefter flest andraplatser, tredjeplatser och så vidare.</li>
         </ul>`,
       )}
@@ -132,12 +139,12 @@ export function renderRegler(data) {
       ${section(
         'final',
         '6. Grand Final',
-        `<p>De sex främsta i Order of Merit spelar final på <strong>Oakmont Country Club</strong> (5/5), 18 hål netto slagspel med samma inställningar och handicapmodell. Alla spelar samma dag. Kan en kvalificerad spelare inte delta går platsen till nästa i rankingen.</p>
+        `<p>De sex främsta i Order of Merit spelar final på <strong>${esc(finalEvent.course)}</strong> (${esc(finalEvent.tee)} tee – tredje längsta, par ${finalEvent.par}, CR ${fmtCr(finalEvent.cr)}, Slope ${finalEvent.slope}), 18 hål netto slagspel med samma inställningar och handicapmodell. Alla spelar samma dag. Kan en kvalificerad spelare inte delta går platsen till nästa i rankingen.</p>
         ${table(
-          ['Placering i OoM', 'Startfördel'],
+          ['Placering i OoM', 'Finalbonus'],
           FINAL_HEAD_START.map((h, i) => [i + 1, h ? `−${h} slag` : '0 slag']),
         )}
-        <p class="formula">Finalresultat = Bruttoslag − spelhandicap − startfördel</p>
+        <p class="formula">Finalresultat = Bruttoslag − spelhandicap − finalbonus</p>
         <p>Lägst resultat blir <strong>Winter Tour Champion 2026/27</strong>. Vid lika resultat spelas särspel om möjligt, annars avgör tävlingsledningen. Finalen ger inga Order of Merit-poäng.</p>`,
       )}
 

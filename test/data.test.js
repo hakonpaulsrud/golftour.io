@@ -10,9 +10,9 @@ const events = load('events.json');
 const results = Object.fromEntries(events.map((e) => [e.id, load(`results/${e.id}.json`)]));
 const playerIds = new Set(players.map((p) => p.id));
 
-test('12 players with unique ids and numeric starting HCP', () => {
-  assert.equal(players.length, 12);
-  assert.equal(playerIds.size, 12);
+test('10 players with unique ids and numeric starting HCP', () => {
+  assert.equal(players.length, 10);
+  assert.equal(playerIds.size, 10);
   for (const p of players) assert.equal(typeof p.startHcp, 'number', p.id);
 });
 
@@ -26,8 +26,10 @@ test('calendar matches the rulebook: 12 events + final, multipliers 1.5/1.5/2', 
   assert.equal(multipliers['08'], 1.5);
   assert.equal(multipliers['12'], 2);
   for (const e of events) {
-    assert.ok([1, 2, 3, 4, 5].includes(e.difficulty), e.id);
-    assert.equal(typeof e.par, 'number', e.id);
+    assert.equal(typeof e.tee, 'string', e.id);
+    assert.ok([70, 71, 72, 73].includes(e.par), `${e.id}: par`);
+    assert.ok(e.cr > 60 && e.cr < 80, `${e.id}: CR`);
+    assert.ok(Number.isInteger(e.slope) && e.slope >= 55 && e.slope <= 155, `${e.id}: slope`);
     assert.ok(e.start <= e.end, e.id);
   }
 });
@@ -55,6 +57,6 @@ test('secrecy: open and upcoming events contain no scores', () => {
 
 test('engine runs on the real data', () => {
   const oom = orderOfMerit(players, events, results);
-  assert.equal(oom.rows.length, 12);
+  assert.equal(oom.rows.length, 10);
   assert.equal(finalResults(players, events, results).rows.length, 6);
 });

@@ -2,29 +2,23 @@
 // Pure functions only (no DOM) so they run in both the browser and Node.
 // Section references (§) point to the tour rulebook (Regelbok).
 
-// §5.1 – points always based on 12 places
-export const POINTS = [100, 80, 65, 50, 40, 35, 30, 25, 20, 15, 10, 5];
+// §5.1 – points based on the 10 confirmed players
+export const POINTS = [100, 80, 65, 50, 40, 30, 20, 15, 10, 5];
 
 // §6.2 – head start by finalist position
 export const FINAL_HEAD_START = [3, 2, 2, 1, 1, 0];
 
 const FINAL_ID = 'final';
 
-// §4.2
-const ADJUSTMENT = { 1: 3.0, 2: 1.5, 3: 0, 4: -1.5, 5: -3.0 };
-
-export function difficultyAdjustment(difficulty) {
-  const adj = ADJUSTMENT[difficulty];
-  if (adj === undefined) throw new Error(`Okänd svårighet: ${difficulty}`);
-  return adj;
-}
+// §4.2 – courses are rated with Course Rating and Slope; 113 is the standard slope
+const STANDARD_SLOPE = 113;
 
 // Strip floating-point noise (e.g. 26.499999999) before rounding.
 const clean = (x) => Math.round(x * 1e9) / 1e9;
 
-// §4.3 – rounded to nearest integer, exact halves rounded up
-export function playingHcp(tourHcp, difficulty) {
-  return Math.floor(clean(tourHcp - difficultyAdjustment(difficulty)) + 0.5);
+// §4.3 – Tour HCP × Slope / 113 + CR − Par, rounded to nearest integer, exact halves rounded up
+export function playingHcp(tourHcp, course) {
+  return Math.floor(clean((tourHcp * course.slope) / STANDARD_SLOPE + course.cr - course.par) + 0.5);
 }
 
 // §4.3
@@ -32,9 +26,9 @@ export function netScore(gross, shcp) {
   return gross - shcp;
 }
 
-// §4.4
-export function performanceHcp(gross, par, difficulty) {
-  return gross - par + difficultyAdjustment(difficulty);
+// §4.4 – (gross − CR) × 113 / Slope
+export function performanceHcp(gross, course) {
+  return ((gross - course.cr) * STANDARD_SLOPE) / course.slope;
 }
 
 // §4.4 – change limited to −3.0 / +1.0 per event, stored at full precision
@@ -46,6 +40,13 @@ export function updateHcp(oldHcp, perfHcp) {
 const isClosed = (results, eventId) => results[eventId]?.status === 'closed';
 
 export const regularEvents = (events) => events.filter((e) => e.id !== FINAL_ID);
+
+// True while an earlier event is unpublished, so the HCP going into this event may still change.
+export function hcpPending(events, results, eventId) {
+  const regular = regularEvents(events);
+  const index = regular.findIndex((e) => e.id === eventId);
+  return regular.slice(0, index === -1 ? regular.length : index).some((e) => !isClosed(results, e.id));
+}
 
 // §4.4–4.5 – walk the closed events in calendar order.
 // Returns { byEvent: { [eventId]: { before, after } }, current } with HCP maps keyed by player id.
@@ -60,7 +61,7 @@ export function hcpHistory(players, events, results) {
     const after = { ...before };
     for (const [pid, gross] of Object.entries(scores)) {
       if (!(pid in before)) continue;
-      after[pid] = updateHcp(before[pid], performanceHcp(gross, event.par, event.difficulty));
+      after[pid] = updateHcp(before[pid], performanceHcp(gross, event));
     }
     byEvent[event.id] = { before, after };
     hcp = after;
@@ -87,7 +88,7 @@ export function eventStandings(event, result, hcpBefore, players) {
     .filter((p) => scores[p.id] !== undefined)
     .map((p) => {
       const gross = scores[p.id];
-      const shcp = playingHcp(hcpBefore[p.id], event.difficulty);
+      const shcp = playingHcp(hcpBefore[p.id], event);
       return { playerId: p.id, played: true, gross, shcp, net: netScore(gross, shcp) };
     })
     .sort((a, b) => a.net - b.net);
@@ -184,7 +185,7 @@ export function finalResults(players, events, results) {
     .slice(0, FINAL_HEAD_START.length)
     .map((r, i) => {
       const headStart = FINAL_HEAD_START[i];
-      const shcp = playingHcp(r.hcp, finalEvent.difficulty);
+      const shcp = playingHcp(r.hcp, finalEvent);
       const gross = scores[r.playerId] ?? null;
       const net = gross === null ? null : netScore(gross, shcp);
       return {
