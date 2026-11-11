@@ -1,5 +1,15 @@
 {
-  "status": "upcoming",
-  "played": [],
-  "scores": {}
+  "status": "closed",
+  "played": ["theodor", "hakon", "andreas-s", "adam", "johan-f", "mattias-g", "martin", "mattias-h", "erik"],
+  "scores": {
+    "theodor": 83,
+    "hakon": 86,
+    "andreas-s": 99,
+    "adam": 78,
+    "johan-f": 95,
+    "mattias-g": 87,
+    "martin": 122,
+    "mattias-h": 97,
+    "erik": 114
+  }
 }
