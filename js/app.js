@@ -1,6 +1,6 @@
-// Loads the tour data, runs the engine and renders the page for the current URL hash.
+// Loads the tour data (official results from the tour manager) and renders the page for the current URL hash.
 // Routes: #tavlingar/<eventId>, #leaderboard, #regler/<section>
-import { hcpHistory, orderOfMerit } from './engine.js';
+import { currentHcp, orderOfMerit } from './engine.js';
 import { currentEventId, countdown } from './time.js';
 import { renderTavlingar, renderLeaderboard } from './views.js';
 import { renderRegler } from './rules.js';
@@ -22,7 +22,7 @@ async function loadData() {
     events,
     results,
     playersById: Object.fromEntries(players.map((p) => [p.id, p])),
-    history: hcpHistory(players, events, results),
+    hcp: currentHcp(players, events, results),
     oom: orderOfMerit(players, events, results),
   };
 }

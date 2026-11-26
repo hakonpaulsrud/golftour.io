@@ -1,6 +1,6 @@
 // Page rendering. Pure functions returning HTML strings, so they can be tested in Node.
-import { eventStandings, finalResults, playingHcp, hcpPending } from './engine.js';
-import { eventPhase, eventDeadline, countdown, dateRange, currentEventId } from './time.js';
+import { eventStandings, finalResults, hcpPending } from './engine.js';
+import { eventPhase, eventDeadline, countdown, dateRange } from './time.js';
 
 export const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -90,9 +90,8 @@ function eventBody(data, event, result, now) {
   const phase = eventPhase(event, result, now);
 
   if (phase === 'closed') {
-    const before = data.history.byEvent[event.id]?.before ?? data.history.current;
-    const rows = eventStandings(event, result, before, data.players);
-    return resultsTable(data, event, rows);
+    const rows = eventStandings(result, data.players);
+    return resultsTable(data, event, rows, Boolean(result.hcp));
   }
 
   if (phase === 'upcoming') {
@@ -121,24 +120,23 @@ function eventBody(data, event, result, now) {
     ${hcpTable(data, event)}`;
 }
 
-// Each player's current Tour HCP and the playing HCP it gives on this course.
+// Each player's current Tour HCP, as last posted by the tour manager.
 function hcpTable(data, event) {
   const pending = hcpPending(data.events, data.results, event.id);
   const body = data.players
     .map((p) => {
-      const hcp = data.history.current[p.id];
-      return `<tr><td class="player">${playerName(p)}</td><td class="num">${fmtHcp(hcp)}</td><td class="num pts">${playingHcp(hcp, event)}</td></tr>`;
+      return `<tr><td class="player">${playerName(p)}</td><td class="num">${fmtHcp(data.hcp[p.id])}</td></tr>`;
     })
     .join('');
   const note = pending
-    ? '<p class="note"><strong>Preliminärt:</strong> en tidigare deltävling är inte publicerad än. Spelhandicapet uppdateras när den är det.</p>'
+    ? '<p class="note"><strong>Preliminärt:</strong> en tidigare deltävling är inte publicerad än. Tourhandicapet uppdateras när den är det.</p>'
     : '';
   return `
     <section class="board">
-      <h3 class="board-title">Spelhandicap <span class="count">${esc(event.tee)} tee</span></h3>
+      <h3 class="board-title">Tourhandicap</h3>
       <div class="table-wrap">
         <table class="scoreboard hcp-table">
-          <thead><tr><th class="player">Spelare</th><th class="num" title="Tourhandicap">Tour HCP</th><th class="num" title="Spelhandicap på den här banan">SHCP</th></tr></thead>
+          <thead><tr><th class="player">Spelare</th><th class="num" title="Tourhandicap">Tour HCP</th></tr></thead>
           <tbody>${body}</tbody>
         </table>
       </div>
@@ -146,32 +144,35 @@ function hcpTable(data, event) {
     ${note}`;
 }
 
-function resultsTable(data, event, rows) {
+// Official results exactly as posted by the tour manager.
+function resultsTable(data, event, rows, showHcp) {
+  const hcpCell = (r) => (showHcp ? `<td class="num opt">${r.hcp === null ? '–' : fmtHcp(r.hcp)}</td>` : '');
   const body = rows
     .map((r) => {
       const p = data.playersById[r.playerId];
       if (!r.played) {
-        return `<tr class="missed"><td class="pos">–</td><td class="player">${playerName(p)}</td><td colspan="3" class="dns">Ej spelat</td><td class="num pts">${fmtPoints(r.points)}</td></tr>`;
+        return `<tr class="missed"><td class="pos">–</td><td class="player">${playerName(p)}</td><td colspan="3" class="dns">Ej spelat</td><td class="num pts">–</td>${hcpCell(r)}</tr>`;
       }
       const under = r.net < event.par ? ' under-par' : '';
-      return `<tr${r.position === 1 ? ' class="leader"' : ''}><td class="pos">${fmtPos(r.position, r.tied)}</td><td class="player">${playerName(p)}</td><td class="num">${r.gross}</td><td class="num">${r.shcp}</td><td class="num net${under}">${r.net}</td><td class="num pts">${fmtPoints(r.points)}</td></tr>`;
+      return `<tr${r.position === 1 ? ' class="leader"' : ''}><td class="pos">${fmtPos(r.position, r.tied)}</td><td class="player">${playerName(p)}</td><td class="num">${r.gross}</td><td class="num">${r.shcp}</td><td class="num net${under}">${r.net}</td><td class="num pts">${fmtPoints(r.points)}</td>${hcpCell(r)}</tr>`;
     })
     .join('');
   return `
     <section class="board">
       <div class="table-wrap">
         <table class="scoreboard">
-          <thead><tr><th class="pos">Pos</th><th class="player">Spelare</th><th class="num" title="Bruttoslag">Brutto</th><th class="num" title="Spelhandicap">SHCP</th><th class="num" title="Nettoresultat">Netto</th><th class="num" title="Order of Merit-poäng">Poäng</th></tr></thead>
+          <thead><tr><th class="pos">Pos</th><th class="player">Spelare</th><th class="num" title="Bruttoslag">Brutto</th><th class="num" title="Spelhandicap">SHCP</th><th class="num" title="Nettoresultat">Netto</th><th class="num" title="Order of Merit-poäng">Poäng</th>${showHcp ? '<th class="num opt" title="Nytt tourhandicap efter deltävlingen">Nytt HCP</th>' : ''}</tr></thead>
           <tbody>${body}</tbody>
         </table>
       </div>
-    </section>`;
+    </section>
+    <p class="note">Officiella resultat från tävlingsledningen.</p>`;
 }
 
 function finalBody(data, event, result, now) {
   const { rows, provisional } = finalResults(data.players, data.events, data.results);
   const closed = result.status === 'closed';
-  const anyScores = rows.some((r) => r.total !== null);
+  const anyScores = rows.some((r) => r.position !== null);
 
   const champions = closed ? rows.filter((r) => r.position === 1) : [];
   const banner =
@@ -186,7 +187,7 @@ function finalBody(data, event, result, now) {
       const p = data.playersById[r.playerId];
       const score =
         r.total === null
-          ? `<td class="num opt">–</td><td class="num opt">${r.shcp}</td><td class="num">–</td><td class="num total">–</td>`
+          ? `<td class="num opt">–</td><td class="num opt">–</td><td class="num">–</td><td class="num total">–</td>`
           : `<td class="num opt">${r.gross}</td><td class="num opt">${r.shcp}</td><td class="num">${r.net}</td><td class="num total${r.total < event.par ? ' under-par' : ''}">${r.total}</td>`;
       const pos = anyScores ? fmtPos(r.position, r.tied) : r.oomPosition;
       return `<tr${champions.includes(r) ? ' class="leader"' : ''}><td class="pos">${pos}</td><td class="player">${playerName(p)}</td><td class="num head-start">${r.headStart ? `−${r.headStart}` : '0'}</td>${score}</tr>`;
@@ -217,14 +218,12 @@ export function renderLeaderboard(data, now = new Date()) {
   const { rows, eventsClosed } = data.oom;
   const started = eventsClosed > 0;
   const finalists = 6;
-  // SHCP column is for the current (or next) event's course
-  const course = data.events.find((e) => e.id === currentEventId(data.events, now)) ?? data.events[0];
 
   const body = rows
     .map((r, i) => {
       const p = data.playersById[r.playerId];
       const cls = [i < finalists ? 'qualified' : '', i === finalists - 1 ? 'cut' : ''].filter(Boolean).join(' ');
-      return `<tr${cls ? ` class="${cls}"` : ''}><td class="pos">${started ? fmtPos(r.position, r.tied) : '–'}</td><td class="player">${playerName(p)}</td><td class="num pts">${fmtPoints(r.points)}</td><td class="num">${fmtHcp(r.hcp)}</td><td class="num">${playingHcp(r.hcp, course)}</td></tr>`;
+      return `<tr${cls ? ` class="${cls}"` : ''}><td class="pos">${started ? fmtPos(r.position, r.tied) : '–'}</td><td class="player">${playerName(p)}</td><td class="num pts">${fmtPoints(r.points)}</td><td class="num">${fmtHcp(r.hcp)}</td></tr>`;
     })
     .join('');
 
@@ -240,10 +239,10 @@ export function renderLeaderboard(data, now = new Date()) {
       </header>
       <div class="table-wrap">
         <table class="scoreboard leaderboard">
-          <thead><tr><th class="pos">Pos</th><th class="player">Spelare</th><th class="num">Poäng</th><th class="num" title="Tourhandicap">HCP</th><th class="num" title="Spelhandicap på ${esc(course.course)}">SHCP</th></tr></thead>
+          <thead><tr><th class="pos">Pos</th><th class="player">Spelare</th><th class="num">Poäng</th><th class="num" title="Tourhandicap">HCP</th></tr></thead>
           <tbody>${body}</tbody>
         </table>
       </div>
-      <p class="note"><span class="cut-legend"></span> Topp 6 (markerade) kvalificerar sig till Grand Final på Oakmont. SHCP gäller ${esc(course.name)} på ${esc(course.course)}.</p>
+      <p class="note"><span class="cut-legend"></span> Topp 6 (markerade) kvalificerar sig till Grand Final på Oakmont. HCP är senaste tourhandicap från tävlingsledningen.</p>
     </section>`;
 }

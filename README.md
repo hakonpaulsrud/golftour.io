@@ -4,30 +4,39 @@ Leaderboard site for the tour, hosted on GitHub Pages. Static HTML/CSS/JS, no bu
 
 ## Updating results after an event
 
-1. Open `data/results/NN.json` for the event (e.g. `01.json` for Nordic Masters).
-2. During the event, optionally add player ids to `played` as they finish. **Never add scores while the event is open** – the repo is public.
-3. After the deadline (23:59 Swedish time), add every gross score to `scores`, set `"status": "closed"` and push.
+The tour manager does all calculations (playing HCP, net, placings, points and new Tour HCP) and sends official results. The site shows them exactly as sent and does not recalculate anything. The only thing it works out itself is the Order of Merit, by adding up the posted points.
+
+1. Open `data/results/NN.json` for the event (e.g. `02.json` for Scottish Open).
+2. During the event, optionally add player ids to `played` as they finish. **Never add results while the event is open** – the repo is public.
+3. When the official results arrive, copy them in, set `"status": "closed"` and push.
 
 ```json
 {
   "status": "closed",
-  "scores": { "hakon": 88, "erik": 95 },
-  "played": ["hakon", "erik"]
+  "played": ["andreas-s", "hakon"],
+  "results": [
+    { "pos": 1, "player": "andreas-s", "gross": 95, "shcp": 35, "net": 60, "points": 100 },
+    { "pos": 2, "player": "hakon",     "gross": 91, "shcp": 24, "net": 67, "points": 80 }
+  ],
+  "hcp": { "andreas-s": 25.4, "hakon": 17.4 }
 }
 ```
 
-Players with no score in a closed event are treated as having missed it. Handicaps, net scores, placings and points are all calculated by the site from these files. To correct a result, edit the score and push again.
+- `results` – one row per player as posted. Players with the same `pos` are shown as tied (T2).
+- `points` – as posted, including any shared points or multiplier. Players not listed show as "Ej spelat" with no points unless the tour manager lists them.
+- `hcp` – new Tour HCP after the event, if sent. The latest posted value is shown on the leaderboard and on later events; players without one keep their previous value.
+- The Grand Final (`final.json`) uses the same `results` list, with `total` (net minus head start) in place of `points`.
 
-## Admin: players, handicaps and courses
+To correct a result, edit the file and push again.
 
-- **Players and starting handicap** – `data/players.json`. `startHcp` is the Golf-ID handicap each player starts on; the Tour HCP after each event is calculated from it.
-- **Courses** – `data/events.json`. Each event has `tee`, `par`, `cr` (Course Rating) and `slope`. Playing HCP and performance HCP are calculated from these.
+## Admin: players and courses
 
-Note: the site recalculates everything from the data on every page load. Changing a start handicap, or the par/CR/slope of an event that has already been played, changes the published results of every event from that point on. Only do it to correct a mistake.
+- **Players and starting handicap** – `data/players.json`. `startHcp` is shown until the tour manager posts a new Tour HCP.
+- **Courses** – `data/events.json`. `tee`, `par`, `cr` and `slope` are shown on the event page and the calendar only.
 
 ## Development
 
 ```sh
-npm test                 # runs the engine tests (node --test, no dependencies)
+npm test                 # runs the tests (node --test, no dependencies)
 python3 -m http.server   # preview locally at http://localhost:8000
 ```

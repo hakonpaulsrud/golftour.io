@@ -1,5 +1,26 @@
 {
-  "status": "upcoming",
-  "played": [],
-  "scores": {}
+  "status": "closed",
+  "played": ["andreas-s", "mattias-h", "theodor", "hakon", "martin", "adam", "johan-f", "mattias-g", "erik"],
+  "results": [
+    { "pos": 1, "player": "andreas-s", "gross": 95,  "shcp": 35, "net": 60, "points": 100 },
+    { "pos": 2, "player": "mattias-h", "gross": 81,  "shcp": 18, "net": 63, "points": 80 },
+    { "pos": 3, "player": "theodor",   "gross": 86,  "shcp": 22, "net": 64, "points": 65 },
+    { "pos": 4, "player": "hakon",     "gross": 91,  "shcp": 24, "net": 67, "points": 50 },
+    { "pos": 5, "player": "martin",    "gross": 114, "shcp": 44, "net": 70, "points": 40 },
+    { "pos": 6, "player": "adam",      "gross": 83,  "shcp": 12, "net": 71, "points": 30 },
+    { "pos": 7, "player": "johan-f",   "gross": 103, "shcp": 27, "net": 76, "points": 20 },
+    { "pos": 8, "player": "mattias-g", "gross": 93,  "shcp": 16, "net": 77, "points": 15 },
+    { "pos": 9, "player": "erik",      "gross": 123, "shcp": 32, "net": 91, "points": 10 }
+  ],
+  "hcp": {
+    "adam": 8.4,
+    "mattias-h": 11.6,
+    "mattias-g": 13.1,
+    "theodor": 15.5,
+    "hakon": 17.4,
+    "johan-f": 21.8,
+    "andreas-s": 25.4,
+    "erik": 26.7,
+    "martin": 35.3
+  }
 }

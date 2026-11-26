@@ -37,9 +37,17 @@ test('calendar matches the rulebook: 12 events + final, multipliers 1.5/1.5/2', 
 test('results files are valid', () => {
   for (const [id, r] of Object.entries(results)) {
     assert.ok(['upcoming', 'open', 'closed'].includes(r.status), `${id}: status`);
-    for (const [pid, gross] of Object.entries(r.scores ?? {})) {
-      assert.ok(playerIds.has(pid), `${id}: unknown player "${pid}" in scores`);
-      assert.ok(Number.isInteger(gross) && gross > 40 && gross < 200, `${id}: bad score for ${pid}`);
+    assert.ok(Array.isArray(r.results), `${id}: results must be a list`);
+    for (const row of r.results) {
+      assert.ok(playerIds.has(row.player), `${id}: unknown player "${row.player}" in results`);
+      assert.ok(Number.isInteger(row.pos) && row.pos >= 1, `${id}: bad pos for ${row.player}`);
+      assert.ok(Number.isInteger(row.gross) && row.gross > 40 && row.gross < 200, `${id}: bad gross for ${row.player}`);
+      for (const k of ['shcp', 'net']) assert.ok(Number.isInteger(row[k]), `${id}: bad ${k} for ${row.player}`);
+    }
+    assert.equal(new Set(r.results.map((x) => x.player)).size, r.results.length, `${id}: duplicate player`);
+    for (const [pid, h] of Object.entries(r.hcp ?? {})) {
+      assert.ok(playerIds.has(pid), `${id}: unknown player "${pid}" in hcp`);
+      assert.equal(typeof h, 'number', `${id}: bad hcp for ${pid}`);
     }
     for (const pid of r.played ?? []) assert.ok(playerIds.has(pid), `${id}: unknown player "${pid}" in played`);
     for (const pid of r.declined ?? []) assert.ok(playerIds.has(pid), `${id}: unknown player "${pid}" in declined`);
@@ -50,7 +58,8 @@ test('secrecy: open and upcoming events contain no scores', () => {
   for (const [id, r] of Object.entries(results)) {
     if (id === 'final') continue; // the final may be shown live (§7)
     if (r.status !== 'closed') {
-      assert.deepEqual(r.scores ?? {}, {}, `${id} is ${r.status} but has scores`);
+      assert.deepEqual(r.results ?? [], [], `${id} is ${r.status} but has results`);
+      assert.equal(r.hcp, undefined, `${id} is ${r.status} but has hcp`);
     }
   }
 });

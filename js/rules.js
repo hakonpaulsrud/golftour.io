@@ -1,5 +1,5 @@
 // Regler – Swedish summary of the tour rulebook (Regelbok). The calendar is generated from events.json.
-import { POINTS, FINAL_HEAD_START, playingHcp, performanceHcp, updateHcp } from './engine.js';
+import { POINTS, FINAL_HEAD_START } from './engine.js';
 import { dateRange } from './time.js';
 import { esc, fmtPoints, fmtCr } from './views.js';
 
@@ -19,9 +19,6 @@ const SETTINGS = [
   ['Slagdata', 'Tillåtet'],
   ['Automatisk slagkorrigering', 'Inte tillåten'],
 ];
-
-const dec1 = new Intl.NumberFormat('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const fmt1 = (n) => dec1.format(n).replace('-', '−');
 
 const table = (head, rows, cls = '') =>
   `<div class="table-wrap"><table class="rules-table ${cls}"><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows
@@ -44,14 +41,6 @@ export function renderRegler(data) {
     ]),
     'calendar',
   );
-
-  // Worked handicap example, computed with the engine so it always matches the site
-  const exEvent = data.events.find((e) => e.id === '08') ?? data.events[0];
-  const ex = { event: exEvent, hcp: 25, gross: 100 };
-  ex.rawShcp = (ex.hcp * exEvent.slope) / 113 + exEvent.cr - exEvent.par;
-  ex.shcp = playingHcp(ex.hcp, exEvent);
-  ex.perf = performanceHcp(ex.gross, exEvent);
-  ex.newHcp = updateHcp(ex.hcp, ex.perf);
 
   const finalEvent = data.events.find((e) => e.id === 'final');
 
@@ -110,13 +99,12 @@ export function renderRegler(data) {
         `<p>Touren använder ett eget handicapsystem, separat från Golf-ID och TrackMan-handicap. Alla börjar på sitt Golf-ID-handicap. Varje bana har en riktig Course Rating (CR) och Slope för den tee som spelas – se kalendern.</p>
         <h4>Spelhandicap och nettoresultat</h4>
         <p class="formula">Spelhandicap = Tourhandicap × Slope / 113 + CR − Par<br>Nettoresultat = Bruttoslag − spelhandicap</p>
-        <p>Spelhandicap avrundas till närmaste heltal, exakt halvtal avrundas uppåt. Det räknas ut automatiskt på hemsidan för varje bana.
-        <em>Exempel:</em> tourhandicap ${fmt1(ex.hcp)} på ${esc(ex.event.course)} (${ex.event.par} / ${fmtCr(ex.event.cr)} / ${ex.event.slope}) → ${fmt1(ex.hcp)} × ${ex.event.slope} / 113 + ${fmtCr(ex.event.cr)} − ${ex.event.par} = ${fmt1(ex.rawShcp)} → spelhandicap ${ex.shcp}. Brutto ${ex.gross} ger netto ${ex.gross - ex.shcp}.</p>
+        <p>Spelhandicap avrundas till närmaste heltal, exakt halvtal avrundas uppåt.</p>
         <h4>Uppdatering efter varje deltävling</h4>
         <p class="formula">Prestationshandicap = (Bruttoslag − CR) × 113 / Slope<br>Nytt HCP = Gammalt HCP + 25 % × (prestations-HCP − gammalt HCP)</p>
-        <p>Förändringen begränsas till högst <strong>−3,0</strong> och <strong>+1,0</strong> per deltävling.
-        <em>Exempel:</em> samma runda ger prestationshandicap (${ex.gross} − ${fmtCr(ex.event.cr)}) × 113 / ${ex.event.slope} = ${fmt1(ex.perf)} → skillnad ${fmt1(ex.perf - ex.hcp)} → 25 % = ${fmt1(ex.newHcp - ex.hcp)} → nytt handicap ${fmt1(ex.newHcp)}.</p>
-        <p>Nettoresultatet räknas alltid med handicapet <em>före</em> rundan, och handicapet uppdateras först efteråt. Missar du en deltävling behåller du ditt handicap. Tidigare resultat räknas aldrig om. Handicap lagras med full precision men visas med en decimal.</p>`,
+        <p>Förändringen begränsas till högst <strong>−3,0</strong> och <strong>+1,0</strong> per deltävling.</p>
+        <p>Nettoresultatet räknas alltid med handicapet <em>före</em> rundan, och handicapet uppdateras först efteråt. Missar du en deltävling behåller du ditt handicap. Tidigare resultat räknas aldrig om. Handicap lagras med full precision men visas med en decimal.</p>
+        <p><strong>Tävlingsledningen räknar ut</strong> spelhandicap, nettoresultat, placeringar, poäng och nytt tourhandicap efter varje deltävling. Hemsidan visar de officiella resultaten som de skickas ut.</p>`,
       )}
 
       ${section(
