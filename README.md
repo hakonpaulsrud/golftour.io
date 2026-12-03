@@ -22,7 +22,7 @@ The tour manager does all calculations (playing HCP, net, placings, points and n
 }
 ```
 
-- `results` – one row per player as posted. Players with the same `pos` are shown as tied (T2).
+- `results` – one row per player as posted. Players with the same `pos` are shown as tied (T2). `gross` and `shcp` are optional: leave them out if the tour manager only sends net, and they show as "–".
 - `points` – as posted, including any shared points or multiplier. Players not listed show as "Ej spelat" with no points unless the tour manager lists them.
 - `hcp` – new Tour HCP after the event, if sent. The latest posted value is shown on the leaderboard and on later events; players without one keep their previous value.
 - The Grand Final (`final.json`) uses the same `results` list, with `total` (net minus head start) in place of `points`.

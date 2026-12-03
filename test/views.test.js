@@ -62,7 +62,7 @@ test('secrecy: an ongoing event never renders scores, even if the file has them'
   const data = makeData({ '01': { status: 'open', played: ['hakon'], results: [{ pos: 1, player: 'hakon', gross: 77, shcp: 23, net: 54, points: 100 }] } });
   const html = renderTavlingar(data, '01', new Date('2026-11-05T12:00:00Z'));
   assert.match(html, /Har spelat/);
-  assert.match(html, /1 av 10/);
+  assert.match(html, /1 av 9/);
   assert.doesNotMatch(html, />77</);
   assert.doesNotMatch(html, /Brutto|Netto|Poäng/);
 });
@@ -83,6 +83,13 @@ test('a closed event renders the posted results exactly, with new HCP when sent'
   assert.match(html, /Nytt HCP/);
   assert.match(html, /Ej spelat/); // the 8 others
   assert.equal(data.hcp.hakon, 19.7);
+});
+
+test('a result posted without gross and SHCP shows dashes, not "undefined"', () => {
+  const data = makeData({ '01': { status: 'closed', results: [{ pos: 1, player: 'hakon', net: 61, points: 100 }] } });
+  const html = renderTavlingar(data, '01', new Date('2026-11-12T12:00:00Z'));
+  assert.match(html, /<td class="num">–<\/td><td class="num">–<\/td><td class="num net under-par">61<\/td><td class="num pts">100<\/td>/);
+  assert.doesNotMatch(html, /undefined|null/);
 });
 
 test('event page shows tee, CR, slope and each player\'s Tour HCP', () => {

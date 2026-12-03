@@ -2,7 +2,6 @@
   { "id": "adam",      "name": "Adam Haglund",       "startHcp": 9.5 },
   { "id": "andreas-s", "name": "Andreas Skystedt",   "startHcp": 29.6 },
   { "id": "erik",      "name": "Erik Ejerfeldt",     "startHcp": 24.7 },
-  { "id": "fredrik",   "name": "Fredrik Karlsson",   "startHcp": 11.1 },
   { "id": "hakon",     "name": "Håkon Paulsrud",     "startHcp": 20.5 },
   { "id": "johan-f",   "name": "Johan Fredriksson",  "startHcp": 21.4 },
   { "id": "martin",    "name": "Martin Skystedt",    "startHcp": 34.8 },

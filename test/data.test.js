@@ -10,9 +10,9 @@ const events = load('events.json');
 const results = Object.fromEntries(events.map((e) => [e.id, load(`results/${e.id}.json`)]));
 const playerIds = new Set(players.map((p) => p.id));
 
-test('10 players with unique ids and numeric starting HCP', () => {
-  assert.equal(players.length, 10);
-  assert.equal(playerIds.size, 10);
+test('9 players with unique ids and numeric starting HCP', () => {
+  assert.equal(players.length, 9);
+  assert.equal(playerIds.size, 9);
   for (const p of players) assert.equal(typeof p.startHcp, 'number', p.id);
 });
 
@@ -41,8 +41,10 @@ test('results files are valid', () => {
     for (const row of r.results) {
       assert.ok(playerIds.has(row.player), `${id}: unknown player "${row.player}" in results`);
       assert.ok(Number.isInteger(row.pos) && row.pos >= 1, `${id}: bad pos for ${row.player}`);
-      assert.ok(Number.isInteger(row.gross) && row.gross > 40 && row.gross < 200, `${id}: bad gross for ${row.player}`);
-      for (const k of ['shcp', 'net']) assert.ok(Number.isInteger(row[k]), `${id}: bad ${k} for ${row.player}`);
+      // gross and shcp are optional: the tour manager doesn't always post them
+      if ('gross' in row) assert.ok(Number.isInteger(row.gross) && row.gross > 40 && row.gross < 200, `${id}: bad gross for ${row.player}`);
+      if ('shcp' in row) assert.ok(Number.isInteger(row.shcp), `${id}: bad shcp for ${row.player}`);
+      assert.ok(Number.isInteger(row.net), `${id}: bad net for ${row.player}`);
     }
     assert.equal(new Set(r.results.map((x) => x.player)).size, r.results.length, `${id}: duplicate player`);
     for (const [pid, h] of Object.entries(r.hcp ?? {})) {
@@ -66,6 +68,6 @@ test('secrecy: open and upcoming events contain no scores', () => {
 
 test('engine runs on the real data', () => {
   const oom = orderOfMerit(players, events, results);
-  assert.equal(oom.rows.length, 10);
+  assert.equal(oom.rows.length, 9);
   assert.equal(finalResults(players, events, results).rows.length, 6);
 });

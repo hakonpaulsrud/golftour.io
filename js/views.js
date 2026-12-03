@@ -9,6 +9,7 @@ const num = new Intl.NumberFormat('sv-SE', { maximumFractionDigits: 2 });
 const hcp1 = new Intl.NumberFormat('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 export const fmtPoints = (p) => num.format(p);
 const fmtHcp = (h) => hcp1.format(h);
+const fmtOpt = (v) => (v === null || v === undefined ? '–' : v); // gross/SHCP are not always posted
 const fmtPos = (pos, tied) => (pos === null ? '–' : `${tied ? 'T' : ''}${pos}`);
 
 // Full name on wide screens, "Andreas A." on narrow ones.
@@ -154,7 +155,7 @@ function resultsTable(data, event, rows, showHcp) {
         return `<tr class="missed"><td class="pos">–</td><td class="player">${playerName(p)}</td><td colspan="3" class="dns">Ej spelat</td><td class="num pts">–</td>${hcpCell(r)}</tr>`;
       }
       const under = r.net < event.par ? ' under-par' : '';
-      return `<tr${r.position === 1 ? ' class="leader"' : ''}><td class="pos">${fmtPos(r.position, r.tied)}</td><td class="player">${playerName(p)}</td><td class="num">${r.gross}</td><td class="num">${r.shcp}</td><td class="num net${under}">${r.net}</td><td class="num pts">${fmtPoints(r.points)}</td>${hcpCell(r)}</tr>`;
+      return `<tr${r.position === 1 ? ' class="leader"' : ''}><td class="pos">${fmtPos(r.position, r.tied)}</td><td class="player">${playerName(p)}</td><td class="num">${fmtOpt(r.gross)}</td><td class="num">${fmtOpt(r.shcp)}</td><td class="num net${under}">${r.net}</td><td class="num pts">${fmtPoints(r.points)}</td>${hcpCell(r)}</tr>`;
     })
     .join('');
   return `
@@ -188,7 +189,7 @@ function finalBody(data, event, result, now) {
       const score =
         r.total === null
           ? `<td class="num opt">–</td><td class="num opt">–</td><td class="num">–</td><td class="num total">–</td>`
-          : `<td class="num opt">${r.gross}</td><td class="num opt">${r.shcp}</td><td class="num">${r.net}</td><td class="num total${r.total < event.par ? ' under-par' : ''}">${r.total}</td>`;
+          : `<td class="num opt">${fmtOpt(r.gross)}</td><td class="num opt">${fmtOpt(r.shcp)}</td><td class="num">${r.net}</td><td class="num total${r.total < event.par ? ' under-par' : ''}">${r.total}</td>`;
       const pos = anyScores ? fmtPos(r.position, r.tied) : r.oomPosition;
       return `<tr${champions.includes(r) ? ' class="leader"' : ''}><td class="pos">${pos}</td><td class="player">${playerName(p)}</td><td class="num head-start">${r.headStart ? `−${r.headStart}` : '0'}</td>${score}</tr>`;
     })
